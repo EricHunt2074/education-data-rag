@@ -51,6 +51,8 @@ if __name__ == '__main__':
     async def req1():
         print("1---req1() ", get_request_id())  # abc
         token = set_request_id("111")
+        token2 = set_request_id("1112")
+        token3 = set_request_id("1113")
         await asyncio.sleep(1)
         print("2---req1() ", get_request_id())  # 111
         # other()

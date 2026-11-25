@@ -1,5 +1,1 @@
-2026-11-25 16:04:27.194 | INFO     | request_id -  | app.services.meta_knowledge_service:build:54 - 将字段信息保存到qdrant库，建立向量索引完成
-2026-11-25 16:04:27.739 | INFO     | request_id -  | app.services.meta_knowledge_service:build:57 - 将字段值信息保存到es库，建立全文索引完成
-2026-11-25 16:04:27.739 | INFO     | request_id -  | app.services.meta_knowledge_service:build:61 - 将指标信息保存meta库完成
-2026-11-25 16:04:27.739 | INFO     | request_id -  | app.services.meta_knowledge_service:build:64 - 将指标信息保存到qdrant， 建立向量索引完成
-2026-11-25 16:04:27.764 | INFO     | request_id -  | __main__:start_build:57 - 构建知识完成
+2026-11-25 17:01:08.637 | INFO     | request_id -  | __main__:start_build:57 - 构建知识完成

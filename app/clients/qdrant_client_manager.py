@@ -29,15 +29,15 @@ if __name__ == '__main__':
         client = qdrant_client_manager.client
         collection_name = "my_collection"
         # 创建集合  只有不存在才创建  => 正式运行
-        if not await client.collection_exists(collection_name=collection_name):
-            await client.create_collection(
-                collection_name=collection_name, # 集合名称
-                # 向量配置
-                vectors_config=models.VectorParams(
-                    size=1024, # 向量维度
-                    distance=models.Distance.COSINE # 相似度算法:余弦
-                ),
-            )
+        # if not await client.collection_exists(collection_name=collection_name):
+        #     await client.create_collection(
+        #         collection_name=collection_name, # 集合名称
+        #         # 向量配置
+        #         vectors_config=models.VectorParams(
+        #             size=1024, # 向量维度
+        #             distance=models.Distance.COSINE # 相似度算法:余弦
+        #         ),
+        #     )
 
         # 创建集合  如果存在先删除  => 测试
         if await client.collection_exists(collection_name=collection_name):

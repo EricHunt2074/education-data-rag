@@ -1,4 +1,6 @@
+import uuid
 
+from aiohttp import payload
 from langchain_huggingface import HuggingFaceEndpointEmbeddings
 
 from app.conf.app_config import app_config
@@ -9,6 +11,8 @@ from app.models.mysql.column_info_mysql import ColumnInfoMySQL
 from app.models.mysql.column_metric_mysql import ColumnMetricMySQL
 from app.models.mysql.metric_info_mysql import MetricInfoMySQL
 from app.models.mysql.table_info_mysql import TableInfoMySQL
+from app.models.qdrant.column_info_qdrant import ColumnInfoQdrant
+from app.models.qdrant.metric_info_qdrant import MetricInfoQdrant
 from app.repositories.es.value_es_repository import ValueESRepository
 from app.repositories.mysql.dw_mysql_repository import DWMysqlRepository
 from app.repositories.mysql.meta_mysql_repository import MetaMysqlRepository
@@ -98,7 +102,54 @@ class MetaKnowledgeService:
         return column_infos
 
     async def save_column_infos_to_qdrant(self, column_infos: list[ColumnInfoMySQL]):
-        pass
+        # 遍历column_infos收集ids/payloads/texts (name|description|alia)
+        temp_list:list[dict] = []  # [{id, payload, text}, {id, payload, text}]
+        for column_info in column_infos:
+            payload = ColumnInfoQdrant(
+                id=column_info.id,
+                name=column_info.name,
+                type=column_info.type,
+                role=column_info.role,
+                examples=column_info.examples,
+                description=column_info.description,
+                alias=column_info.alias,
+                table_id=column_info.table_id
+            )
+            # name
+            temp_list.append({
+                "id": uuid.uuid4(),
+                "text": column_info.name,
+                "payload": payload
+            })
+
+            # description
+            temp_list.append({
+                "id": uuid.uuid4(),
+                "text": column_info.description,
+                "payload": payload
+            })
+
+            # alias
+            for alia in column_info.alias:
+                temp_list.append({
+                    "id": uuid.uuid4(),
+                    "text": alia,
+                    "payload": payload
+                })
+        ids:list[str] = [item["id"]  for item in temp_list]
+        payloads:list[ColumnInfoQdrant] = [item["payload"]  for item in temp_list]
+        texts:list[str] = [item["text"]  for item in temp_list]
+
+        # 对texts进行批量向量化
+        batch_size = 16
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), batch_size):
+            batch_texts = texts[i:i+batch_size]
+            batch_vectors:list[list[float]] = await self.embedding_client.aembed_documents(batch_texts)
+            vectors.extend(batch_vectors)
+
+        # 保存到qdrant
+        await self.column_qdrant_repo.insert_column_info_vectors(ids, payloads, vectors)
 
     # 将字段值信息保存到es库，建立全文索引
     async def _save_value_infos_to_es(self, column_infos: list[ColumnInfoMySQL], tables:list[TableConfig]):
@@ -157,4 +208,49 @@ class MetaKnowledgeService:
 
 
     async def _save_metric_infos_to_qdrant(self, metric_infos: list[MetricInfoMySQL]):
-        pass
+        # 遍历metric_infos收集ids/payloads/texts (name|description|alia)
+        temp_list: list[dict] = []  # [{id, payload, text}, {id, payload, text}]
+        for metric_info in metric_infos:
+            payload = MetricInfoQdrant(
+                id=metric_info.id,
+                name=metric_info.name,
+                description=metric_info.description,
+                alias=metric_info.alias,
+                relevant_columns=metric_info.relevant_columns
+            )
+            # name
+            temp_list.append({
+                "id": uuid.uuid4(),
+                "text": metric_info.name,
+                "payload": payload
+            })
+
+            # description
+            temp_list.append({
+                "id": uuid.uuid4(),
+                "text": metric_info.description,
+                "payload": payload
+            })
+
+            # alias
+            for alia in metric_info.alias:
+                temp_list.append({
+                    "id": uuid.uuid4(),
+                    "text": alia,
+                    "payload": payload
+                })
+
+        ids: list[str] = [item["id"] for item in temp_list]
+        payloads: list[MetricInfoQdrant] = [item["payload"] for item in temp_list]
+        texts: list[str] = [item["text"] for item in temp_list]
+
+        # 对texts进行批量向量化
+        batch_size = 16
+        vectors: list[list[float]] = []
+        for i in range(0, len(texts), batch_size):
+            batch_texts = texts[i:i + batch_size]
+            batch_vectors: list[list[float]] = await self.embedding_client.aembed_documents(batch_texts)
+            vectors.extend(batch_vectors)
+
+        # 保存到qdrant
+        await self.metric_qdrant_repo.insert_metric_info_vectors(ids, payloads, vectors)
