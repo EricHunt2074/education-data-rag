@@ -4,7 +4,7 @@ logging:
     enable: true
     level: INFO
     path: logs
-    rotation: "10 MB"
+    rotation: "1 KB"
     retention: "7 days"
   console:
     enable: true

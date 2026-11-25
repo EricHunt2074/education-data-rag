@@ -1,0 +1,8 @@
+2026-11-25 09:48:45.575 | WARNING  | __main__:test:48 - 内存使用率超过 80%
+2026-11-25 09:48:45.575 | ERROR    | __main__:test:49 - 接口调用失败：超时
+2026-11-25 09:48:45.576 | CRITICAL | __main__:test:50 - 数据库连接中断，服务停止
+2026-11-25 10:03:37.459 | INFO     | request_id - b5a9d73c-aada-47c1-9c5e-e5ea7e34a7fe | __main__:test:57 - 服务启动成功
+2026-11-25 10:03:37.459 | SUCCESS  | request_id - b5a9d73c-aada-47c1-9c5e-e5ea7e34a7fe | __main__:test:58 - 数据同步完成
+2026-11-25 10:03:37.459 | WARNING  | request_id - b5a9d73c-aada-47c1-9c5e-e5ea7e34a7fe | __main__:test:59 - 内存使用率超过 80%
+2026-11-25 10:03:37.459 | ERROR    | request_id - b5a9d73c-aada-47c1-9c5e-e5ea7e34a7fe | __main__:test:60 - 接口调用失败：超时
+2026-11-25 10:03:37.460 | CRITICAL | request_id - b5a9d73c-aada-47c1-9c5e-e5ea7e34a7fe | __main__:test:61 - 数据库连接中断，服务停止

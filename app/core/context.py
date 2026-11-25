@@ -29,7 +29,7 @@ from _contextvars import ContextVar, Token
   - ContextVar对象是多个context对象的共享代理对象
 """
 # 创建一个用于保存请求id的context_var对象
-_req_context_var = ContextVar("req_id", default="abc")
+_req_context_var = ContextVar("req_id", default="")
 
 # 保存请求id
 def set_request_id(req_id)->Token:
