@@ -9,6 +9,7 @@ dependencies = [
     "cryptography==46.0.4",
     "elasticsearch[async]>=8,<9",
     "fastapi[standard]==0.128.0",
+    "grandalf>=0.8",
     "huggingface-hub==0.36.0",
     "jieba==0.42.1",
     "langchain==1.2.7",

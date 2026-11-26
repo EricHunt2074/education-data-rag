@@ -47,4 +47,4 @@ es:
 # llm的配置
 llm:
   model_name: deepseek-chat
-  api_key: <deepseek_api_key>
+  api_key: sk-65194d2c0b8f4d819d6b11207e63cd24
