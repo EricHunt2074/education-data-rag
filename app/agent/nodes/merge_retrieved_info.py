@@ -1,11 +1,12 @@
 from langgraph.runtime import Runtime
 
 from app.agent.context import DataAgentContext
-from app.agent.state import DataAgentState, TableInfoState, ColumnInfoState
+from app.agent.state import DataAgentState, TableInfoState, ColumnInfoState, MetricInfoState
 from app.core.log import logger
 from app.models.mysql.column_info_mysql import ColumnInfoMySQL
 from app.models.mysql.table_info_mysql import TableInfoMySQL
 from app.models.qdrant.column_info_qdrant import ColumnInfoQdrant
+from app.models.qdrant.metric_info_qdrant import MetricInfoQdrant
 
 """
 1.收集一个最完整的字段信息列表 去重合并 dict[column_id,ColumnlnfoQdrant]
@@ -88,12 +89,27 @@ async def merge_retrieved_info(state: DataAgentState, runtime: Runtime[DataAgent
                 columns=columns
             ))
 
-        logger.info(f"合并召回完成：{table_infos}")
+        # 整理指标信息列表
+        metric_infos:list[MetricInfoState] = [
+            _convert_metric_info_qdrant_to_state(item)
+            for item in recall_metrics
+        ]
 
-        return {"table_infos": table_infos}
+        logger.info(f"合并召回完成：{table_infos}")
+        logger.info(f"合并召回完成：{metric_infos}")
+
+        return {"table_infos": table_infos, "metric_infos": metric_infos}
     except Exception as e:
         logger.error(f"合并召回失败: {str(e)}")
         raise
+
+def _convert_metric_info_qdrant_to_state(recall_metric:MetricInfoQdrant):
+    return MetricInfoState(
+        name=recall_metric['name'],
+        description=recall_metric["description"],
+        relevant_columns=recall_metric["relevant_columns"],
+        alias=recall_metric["alias"]
+    )
 
 def _convert_column_info_mysql_to_qdrant(column_info_mysql:ColumnInfoMySQL)->ColumnInfoQdrant:
     return ColumnInfoQdrant(

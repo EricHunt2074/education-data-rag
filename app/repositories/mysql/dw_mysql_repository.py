@@ -21,5 +21,16 @@ class DWMysqlRepository:
         # return result.all()  # list[row, row]  => list[val, val]
         return result.scalars().all()
 
+    # 查询数据库信息（名称和版本）
+    async def get_db_info(self)->dict[str,str]:
+        # 数据库名称
+        name = self.session.bind.dialect.name
+        # 版本号
+        result = await self.session.execute(text("select version()"))
+        # version = result.scalars().all()[0]
+        version:str = result.scalar()
+
+        return {"dialect": name, "version": version}
+
 
 
