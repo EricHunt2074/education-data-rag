@@ -53,7 +53,6 @@ async def recall_column(state: DataAgentState, runtime: Runtime[DataAgentContext
         # 4. 返回recall_columns
         return {"recall_columns": recall_columns}
 
-        return {}
     except Exception as e:
         logger.error(f"召回字段失败: {str(e)}")
         raise

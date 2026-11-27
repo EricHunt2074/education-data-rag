@@ -52,3 +52,20 @@ class ColumnQdrantRepository:
                     for i in range(len(batch_vectors))
                 ],
             )
+
+
+    # 搜索
+    async def search(self, keyword_vector:list[float])->list[ColumnInfoQdrant]:
+
+        # 搜索
+        response = await self.client.query_points(
+            collection_name=self.collection_name,
+            query=keyword_vector,
+            score_threshold=0.6,  # 最低得分
+        )
+        # print(response.points)
+        # for point in response.points:
+        #     print(point.payload)
+
+        # 读取数据并整理返回
+        return [ColumnInfoQdrant(**point.payload) for point in response.points]
