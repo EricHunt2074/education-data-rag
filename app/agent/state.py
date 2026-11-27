@@ -1,5 +1,9 @@
 from typing import TypedDict
 
+from app.models.es.value_info_es import ValueInfoES
+from app.models.qdrant.column_info_qdrant import ColumnInfoQdrant
+from app.models.qdrant.metric_info_qdrant import MetricInfoQdrant
+
 """
 自定义状态：包含一些可变的状态数据
 """
@@ -8,3 +12,6 @@ class DataAgentState(TypedDict):
     keywords: list[str] # 关键词列表
     sql: str # 生成SQL
     error: str # 校验SQL失败的错误信息
+    recall_columns: list[ColumnInfoQdrant] # 召回字段信息列表
+    recall_metrics: list[MetricInfoQdrant] # 召回指标信息列表
+    recall_values: list[ValueInfoES] # 召回字段值信息列表

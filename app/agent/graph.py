@@ -104,7 +104,7 @@ if __name__ == '__main__':
                         - 各个地区iPhone去年卖了多少钱
                         """
                 # 创建初始状态对象
-                state = DataAgentState(query="华北地区销售总额？")
+                state = DataAgentState(query="各个地区iPhone去年卖了多少钱？")
                 # 创建上下文对象
                 context = DataAgentContext(
                     dw_mysql_repo=DWMysqlRepository(dw_session),
