@@ -10,7 +10,13 @@ async def execute_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
     runtime.stream_writer("执行SQL")
 
     try:
-        # 处理逻辑
+        sql = state["sql"]
+        dw_mysql_repo = runtime.context["dw_mysql_repo"]
+
+        # 执行sql查询
+        result = await dw_mysql_repo.execute_sql(sql)
+        # 将查询的结果列表输出给外部
+        runtime.stream_writer(result)
 
         return {}
     except Exception as e:

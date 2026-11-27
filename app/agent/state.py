@@ -55,3 +55,4 @@ class DataAgentState(TypedDict):
     metric_infos: list[MetricInfoState] # 指标信息列表
     date_info: DateInfoState # 当前日期信息
     db_info: DBInfoState # 数据库信息
+    fail_count: int # 校验失败的次数

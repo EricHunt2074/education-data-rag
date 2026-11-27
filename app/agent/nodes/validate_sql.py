@@ -10,9 +10,13 @@ async def validate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]
     runtime.stream_writer("校验SQL")
 
     try:
-        # 处理逻辑
-
-        return {}
+        sql = state["sql"]
+        dw_mysql_repo = runtime.context["dw_mysql_repo"]
+        # 利用expain对sql语法进行校验
+        await dw_mysql_repo.validate_sql(sql)
+        logger.info("sql校验通过")
+        return {"error": None}  # 自动跳转到execute_sql节点
     except Exception as e:
         logger.error(f"校验SQL失败: {str(e)}")
-        raise
+        # 校验失败，失败次数加1
+        return {"error": f"校验SQL失败: {str(e)}", "fail_count": state["fail_count"]+1} # 自动跳转到correct_sql节点

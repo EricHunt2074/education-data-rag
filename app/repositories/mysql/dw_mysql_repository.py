@@ -32,5 +32,14 @@ class DWMysqlRepository:
 
         return {"dialect": name, "version": version}
 
+    # 校验SQL
+    async def validate_sql(self, sql: str):
+        await self.session.execute(text(f"explain {sql}"))
+        # raise Exception("SQL中的字段名可能有问题")
+
+    # 执行sql查询
+    async def execute_sql(self, sql:str)->list:
+        result = await self.session.execute(text(sql))
+        return result.mappings().all()  # [rowMapping, rowMapping]  包含字段名和字段值的对象列表
 
 
