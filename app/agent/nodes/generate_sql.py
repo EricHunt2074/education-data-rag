@@ -12,7 +12,7 @@ from app.prompt.prompt_loader import load_prompt
 
 async def generate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("生成SQL")
+    runtime.stream_writer({"stage": "生成SQL"})
 
     try:
         query = state["query"]

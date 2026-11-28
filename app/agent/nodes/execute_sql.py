@@ -7,7 +7,7 @@ from app.core.log import logger
 
 async def execute_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("执行SQL")
+    runtime.stream_writer({"stage": "执行SQL"})
 
     try:
         sql = state["sql"]
@@ -16,7 +16,7 @@ async def execute_sql(state: DataAgentState, runtime: Runtime[DataAgentContext])
         # 执行sql查询
         result = await dw_mysql_repo.execute_sql(sql)
         # 将查询的结果列表输出给外部
-        runtime.stream_writer(result)
+        runtime.stream_writer({"result": result})
 
         return {}
     except Exception as e:

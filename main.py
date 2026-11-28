@@ -1,12 +1,12 @@
 import uuid
 
 import uvicorn
-from fastapi import FastAPI
-from starlette.requests import Request
+from fastapi import FastAPI, Request
 
 from app.api.routers.query_router import query_router
-from app.core import lifespan
+
 from app.core.context import set_request_id
+from app.core.lifespan import lifespan
 
 # 创建应用对象
 app = FastAPI(lifespan=lifespan)

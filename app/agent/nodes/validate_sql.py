@@ -7,7 +7,7 @@ from app.core.log import logger
 
 async def validate_sql(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("校验SQL")
+    runtime.stream_writer({"stage": "校验SQL"})
 
     try:
         sql = state["sql"]

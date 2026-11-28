@@ -9,7 +9,7 @@ from app.core.log import logger
 
 async def add_extra_context(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("添加额外信息")
+    runtime.stream_writer({"stage": "添加额外信息"})
 
     try:
 

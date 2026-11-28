@@ -8,7 +8,7 @@ from app.core.log import logger
 
 def extract_keywords(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("提取关键词")
+    runtime.stream_writer({"stage": "提取关键词"})
 
     try:
         query = state["query"]

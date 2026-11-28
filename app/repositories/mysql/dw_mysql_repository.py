@@ -40,6 +40,6 @@ class DWMysqlRepository:
     # 执行sql查询
     async def execute_sql(self, sql:str)->list:
         result = await self.session.execute(text(sql))
-        return result.mappings().all()  # [rowMapping, rowMapping]  包含字段名和字段值的对象列表
-
+        # return result.mappings().all()  # [rowMapping, rowMapping]  包含字段名和字段值的对象列表
+        return [dict(item) for item in result.mappings().all()]
 

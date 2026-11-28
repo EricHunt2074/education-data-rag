@@ -17,7 +17,7 @@ from app.prompt.prompt_loader import load_prompt
 """
 async def recall_value(state: DataAgentState, runtime: Runtime[DataAgentContext]):
     # 输出自定义数据
-    runtime.stream_writer("召回字段值")
+    runtime.stream_writer({"stage": "召回字段值"})
 
     try:
         query = state["query"]
