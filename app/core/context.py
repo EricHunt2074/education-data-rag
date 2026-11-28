@@ -32,7 +32,7 @@ from _contextvars import ContextVar, Token
 _req_context_var = ContextVar("req_id", default="")
 
 # 保存请求id
-def set_request_id(req_id)->Token:
+def set_request_id(req_id:str)->Token:
     return _req_context_var.set(req_id)
 
 # 获取请求id
