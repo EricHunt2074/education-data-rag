@@ -1,0 +1,110 @@
+{
+  "dataset_id": "edu_sql_v1",
+  "database": "edu / MySQL 8.0",
+  "data_origin": "从项目元数据和 SQL 提示词编写的合成种子集，未复制生产日志、学员身份或真实业务样例。",
+  "value_examples": "枚举来自元数据，课程、校区、课程分类值为合成示例。",
+  "business_definition_status": "沿用或组合项目首期口径，正式上线前需要业务负责人验收。",
+  "split_rule": "同一任务轨道中按语义模板分组，日期变体不跨 split。不同 split 可共享表和指标。",
+  "contracts": {
+    "sql": "现有 generate_sql / correct_sql。user 是渲染后的项目提示词，assistant 是只读 SQL 纯文本。",
+    "policy": "后续结构化协议。assistant 是 action/sql/reply JSON。澄清与补充信息在同一条多轮记录中。该轨道独立训练和评估。"
+  },
+  "model": "本地 Qwen3-0.6B",
+  "clock": "2026-12-01, Asia/Shanghai",
+  "token_count_method": "本地 Qwen tokenizer.json 与聊天模板，按非思考配置渲染后计数。",
+  "source_sha256": {
+    "conf/meta_config.yaml": "dd3dcb67631ba7dffd77040c3899538a53aeac6cdec39c2801e924b62b251467",
+    "prompts/generate_sql.prompt": "f7492474bed18ee4e8b66f8bd1a0f0b6c3aa66fcd30c3a7a87808aadec804b7f",
+    "prompts/correct_sql.prompt": "888902756edbaff1ec0cb64767fd6fd46a89897cd18c65dbecebb8518a0654fd",
+    "Qwen3-0.6B/config.json": "660db3b73d788119c04535e48cf9be5f55bc3100841a718637ae695b442f27dd",
+    "Qwen3-0.6B/tokenizer_config.json": "d5d09f07b48c3086c508b30d1c9114bd1189145b74e982a265350c923acd8101",
+    "Qwen3-0.6B/tokenizer.json": "aeb13307a71acd8fe81861d94ad54ab689df773318809eed3cbe794b4492dae4",
+    "Qwen3-0.6B/model.safetensors": "f47f71177f32bcd101b7573ec9171e6a57f4f4d31148d38e382306f42996874b"
+  },
+  "files": {
+    "sql_train.jsonl": {
+      "samples": 52,
+      "families": 18,
+      "task_counts": {
+        "generate_sql": 43,
+        "correct_sql": 9
+      },
+      "tokens_median": 1068.0,
+      "tokens_max": 2210,
+      "sha256": "1ae19541905904f1f13e29126ac75c8fc48e799a842bf9feee87c2b7198f40e7"
+    },
+    "sql_validation.jsonl": {
+      "samples": 15,
+      "families": 5,
+      "task_counts": {
+        "generate_sql": 12,
+        "correct_sql": 3
+      },
+      "tokens_median": 1262,
+      "tokens_max": 1622,
+      "sha256": "dd55f9ca6d7d4cd2f6b799b158fa545d77da7fe781905ad6728e4c6f6ab9a2c4"
+    },
+    "sql_test.jsonl": {
+      "samples": 19,
+      "families": 7,
+      "task_counts": {
+        "generate_sql": 16,
+        "correct_sql": 3
+      },
+      "tokens_median": 1141,
+      "tokens_max": 2712,
+      "sha256": "5d6db056a4fc10af575d6c2b71523bbe103c8f5d800e52fdfde6330f3400c885"
+    },
+    "policy_train.jsonl": {
+      "samples": 16,
+      "families": 10,
+      "task_counts": {
+        "clarify": 6,
+        "clarify_then_sql": 2,
+        "refuse": 4,
+        "sql": 4
+      },
+      "tokens_median": 963.0,
+      "tokens_max": 1943,
+      "sha256": "2ca240e5c6fb3a72109bcf940b8908de603b1064cc981e037dfe022d01960c4b"
+    },
+    "policy_validation.jsonl": {
+      "samples": 8,
+      "families": 6,
+      "task_counts": {
+        "clarify": 3,
+        "clarify_then_sql": 1,
+        "refuse": 2,
+        "sql": 2
+      },
+      "tokens_median": 909.0,
+      "tokens_max": 1529,
+      "sha256": "d9c018edad42e687072e63c942aa784e6451f5cf95a1a49e98918ec442589e02"
+    },
+    "policy_test.jsonl": {
+      "samples": 10,
+      "families": 7,
+      "task_counts": {
+        "clarify": 3,
+        "clarify_then_sql": 1,
+        "refuse": 4,
+        "sql": 2
+      },
+      "tokens_median": 1174.5,
+      "tokens_max": 2030,
+      "sha256": "7a221522c0fe2b833908ac0978803651e3c218ef789f6dd3beceb69c4d2e2fbd"
+    }
+  },
+  "verification": {
+    "mysql_version": "8.0.46",
+    "explain_passed": 98,
+    "correction_drafts_matched_error": 15,
+    "result_fixtures_passed": [
+      "enrollment_dedup_and_period_boundary",
+      "campus_allocation_zero_weight_and_missing_campus",
+      "first_payment_and_partial_refund_dedup"
+    ],
+    "records_checked": 120
+  },
+  "model_weights_bytes": 1503300328
+}

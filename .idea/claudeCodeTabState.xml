@@ -6,11 +6,15 @@
         <entry key="0">
           <value>
             <TabSessionState>
+              <option name="projectPath" value="D:\03_Projects\实战\education-data-rag" />
               <option name="provider" value="claude" />
-              <option name="sessionId" value="5e9041fc-012f-4c09-9402-5aeb75d7e3e4" />
-              <option name="cwd" value="$PROJECT_DIR$" />
-              <option name="model" value="claude-sonnet-4-6[1m]" />
+              <option name="sessionId" value="ae783c9f-25be-4b70-a44a-4bde3b1514c9" />
+              <option name="cwd" value="D:\03_Projects\实战\education-data-rag" />
+              <option name="model" value="claude-sonnet-5[1m]" />
               <option name="permissionMode" value="bypassPermissions" />
+              <option name="claudeSupplierId" value="071d0e71-b281-48c9-bbf3-aacccf16429d" />
+              <option name="codexSupplierId" value="__session_supplier_unavailable__" />
+              <option name="ompApprovalMode" value="" />
             </TabSessionState>
           </value>
         </entry>

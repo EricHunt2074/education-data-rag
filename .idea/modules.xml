@@ -2,7 +2,7 @@
 <project version="4">
   <component name="ProjectModuleManager">
     <modules>
-      <module fileurl="file://$PROJECT_DIR$/.idea/data-agent_260810.iml" filepath="$PROJECT_DIR$/.idea/data-agent_260810.iml" />
+      <module fileurl="file://$PROJECT_DIR$/.idea/education-data-rag.iml" filepath="$PROJECT_DIR$/.idea/education-data-rag.iml" />
     </modules>
   </component>
 </project>

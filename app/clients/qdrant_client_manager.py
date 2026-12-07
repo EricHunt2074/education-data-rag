@@ -15,7 +15,14 @@ class QdrantClientManager:
         self.client:Optional[AsyncQdrantClient] = None
 
     def init_client(self):
-        self.client = AsyncQdrantClient(f"http://{self.config.host}:{self.config.port}")
+        is_loopback = self.config.host.lower() in {"localhost", "127.0.0.1", "::1"}
+        self.client = AsyncQdrantClient(
+            host=self.config.host,
+            port=self.config.port,
+            trust_env=not is_loopback,
+            # SDK 的可选版本探测不继承 trust_env。
+            check_compatibility=not is_loopback,
+        )
 
     async def close(self):
        await self.client.close()

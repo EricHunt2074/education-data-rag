@@ -43,6 +43,8 @@ class QdrantConfig:
     host: str
     port: int
     embedding_size: int
+    column_collection: str = "edu-data-rag-columns"
+    metric_collection: str = "edu-data-rag-metrics"
 
 
 # ==================== Embedding 配置模型 ====================
@@ -61,6 +63,7 @@ class ESConfig:
     host: str
     port: int
     index_name: str
+    analyzer: str = "cjk"
 
 
 # ==================== LLM 配置模型 ====================
@@ -69,6 +72,7 @@ class ESConfig:
 class LLMConfig:
     model_name: str
     api_key: str
+    base_url: str
 
 
 # ==================== 应用总配置模型 ====================

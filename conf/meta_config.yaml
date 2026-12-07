@@ -1,210 +1,885 @@
-# 需要同步到meta数据库的表信息及表的字段信息
-# 表信息 =》保存到table_info表
-# 字段信息 =》保存到column_info表
+# 教育问数首期语义元数据。表名、字段名、字段类型与 edu-data/sql/edu.sql 对齐。
+# sync 控制字段值是否进入 Elasticsearch 全文索引。
+# 当前元数据构建会为所有配置字段抽取样例，因此只纳入分析需要的字段。
+# 订单主表 order 是 MySQL 保留字，查询时使用反引号引用。
 tables:
-  - name: dim_region
+  - name: org_institution
     role: dim
-    description: 地区维度表，用于描述订单发生的地理区域信息。
+    description: 教育机构主表，每行对应一个办学机构。
     columns:
-      - name: region_id
-        column_type: varchar(20)
+      - name: id
+        column_type: bigint
         role: primary_key
-        description: 地区唯一标识。
-        alias: [ 地区ID, 区域ID ]
-        sync: false # 标识当前字段值要不要创建全文索引
+        description: 机构唯一标识。
+        alias: [机构ID]
+        sync: false
+      - name: institution_code
+        column_type: varchar(64)
+        role: dimension
+        description: 机构业务编码。
+        alias: [机构编码]
+        sync: true
+      - name: institution_name
+        column_type: varchar(128)
+        role: dimension
+        description: 机构名称。
+        alias: [机构, 办学机构]
+        sync: true
 
+  - name: org_campus
+    role: dim
+    description: 校区维度表，每行对应一个机构校区。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 校区唯一标识。
+        alias: [校区ID]
+        sync: false
+      - name: institution_id
+        column_type: bigint
+        role: foreign_key
+        description: 校区所属机构。关联 org_institution.id。
+        alias: [机构ID]
+        sync: false
+      - name: campus_code
+        column_type: varchar(64)
+        role: dimension
+        description: 机构内的校区编码。
+        alias: [校区编码]
+        sync: true
+      - name: campus_name
+        column_type: varchar(128)
+        role: dimension
+        description: 校区名称。
+        alias: [校区, 教学点]
+        sync: true
       - name: province
-        column_type: varchar(50)
+        column_type: varchar(64)
         role: dimension
-        description: 订单所属的省份名称。
-        alias: [ 省份, 省, 所在省份 ]
+        description: 校区所在省级行政区。
+        alias: [省份, 省]
+        sync: true
+      - name: city
+        column_type: varchar(64)
+        role: dimension
+        description: 校区所在城市。
+        alias: [城市]
+        sync: true
+      - name: district
+        column_type: varchar(64)
+        role: dimension
+        description: 校区所在区县。
+        alias: [区县]
         sync: true
 
-      - name: region_name
-        column_type: varchar(50)
-        role: dimension
-        description: 订单所属的大区名称，如华东、华南等。
-        alias: [ 地区, 区域, 大区 ]
-        sync: true
-
-      - name: country
-        column_type: varchar(50)
-        role: dimension
-        description: 地区所属国家名称。
-        alias: [ 国家, 国家名称 ]
-        sync: true
-
-
-  - name: dim_customer
+  - name: dim_learner_identity
     role: dim
-    description: 客户维度表，描述下单客户的基本属性。
+    description: 学习者身份维度表，用于按学员类型分组。
     columns:
-      - name: customer_id
-        column_type: varchar(20)
+      - name: id
+        column_type: bigint
         role: primary_key
-        description: 客户唯一标识。
-        alias: [ 客户ID, 用户ID ]
+        description: 学习者身份唯一标识。
+        alias: [身份ID]
+        sync: false
+      - name: identity_code
+        column_type: varchar(64)
+        role: dimension
+        description: 学习者身份编码。
+        alias: [身份编码]
+        sync: true
+      - name: identity_name
+        column_type: varchar(64)
+        role: dimension
+        description: 学习者身份名称。
+        alias: [学员类型, 学员身份, 学习者身份]
+        sync: true
+
+  - name: student_profile
+    role: dim
+    description: 学员档案表，每行对应一个学员，用于关联学员身份。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 学员档案唯一标识。
+        alias: [学员ID, 学生ID]
+        sync: false
+      - name: user_id
+        column_type: bigint
+        role: foreign_key
+        description: 学员对应的平台账号。关联 sys_user.id。
+        alias: [账号ID, 用户ID]
+        sync: false
+      - name: learner_identity_id
+        column_type: bigint
+        role: foreign_key
+        description: 学员所属的学习者身份。关联 dim_learner_identity.id。
+        alias: [学员类型ID]
         sync: false
 
-      - name: customer_name
-        column_type: varchar(50)
-        role: dimension
-        description: 客户名称。
-        alias: [ 客户名称, 用户名称 ]
-        sync: true
-
-      - name: gender
-        column_type: varchar(10)
-        role: dimension
-        description: 客户性别。
-        alias: [ 性别 ]
-        sync: true
-
-      - name: member_level
-        column_type: varchar(20)
-        role: dimension
-        description: 客户会员等级。
-        alias: [ 会员等级, 用户等级 ]
-        sync: true
-
-
-  - name: dim_product
+  - name: dim_channel
     role: dim
-    description: 商品维度表，描述商品的基本属性信息。
+    description: 招生渠道维度表，用于分析咨询来源。
     columns:
-      - name: product_id
-        column_type: varchar(20)
+      - name: id
+        column_type: bigint
         role: primary_key
-        description: 商品唯一标识。
-        alias: [ 商品ID, 产品ID ]
+        description: 招生渠道唯一标识。
+        alias: [渠道ID]
+        sync: false
+      - name: channel_category_name
+        column_type: varchar(64)
+        role: dimension
+        description: 招生渠道大类名称。
+        alias: [渠道大类]
+        sync: true
+      - name: channel_name
+        column_type: varchar(64)
+        role: dimension
+        description: 招生渠道名称。
+        alias: [招生渠道, 来源渠道]
+        sync: true
+
+  - name: dim_course_category
+    role: dim
+    description: 课程分类维度表，支持父子分类层级。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 课程分类唯一标识。
+        alias: [课程分类ID]
+        sync: false
+      - name: parent_id
+        column_type: bigint
+        role: foreign_key
+        description: 上级课程分类，顶级分类为空。关联 dim_course_category.id。
+        alias: [父分类ID]
+        sync: false
+      - name: category_name
+        column_type: varchar(128)
+        role: dimension
+        description: 课程分类名称。
+        alias: [课程分类, 课程类目]
+        sync: true
+      - name: category_level
+        column_type: tinyint
+        role: dimension
+        description: 课程分类层级。
+        alias: [分类层级]
         sync: false
 
-      - name: product_name
-        column_type: varchar(200)
-        role: dimension
-        description: 商品名称。
-        alias: [ 商品名称, 产品名称 ]
-        sync: true
-
-      - name: category
-        column_type: varchar(50)
-        role: dimension
-        description: 商品所属品类。
-        alias: [ 商品类别, 品类, 分类 ]
-        sync: true
-
-      - name: brand
-        column_type: varchar(50)
-        role: dimension
-        description: 商品品牌名称。
-        alias: [ 品牌, 品牌名称 ]
-        sync: true
-
-
-  - name: dim_date
+  - name: series
     role: dim
-    description: 时间维度表，用于多时间粒度分析。
+    description: 课程系列主表，同一课程系列可以开设多个班次。
     columns:
-      - name: date_id
-        column_type: int
+      - name: id
+        column_type: bigint
         role: primary_key
-        description: 日期唯一标识，格式 yyyyMMdd。
-        alias: [ 日期ID, 日期 ]
+        description: 课程系列唯一标识。
+        alias: [课程系列ID]
+        sync: false
+      - name: institution_id
+        column_type: bigint
+        role: foreign_key
+        description: 课程系列所属机构。关联 org_institution.id。
+        alias: [机构ID]
+        sync: false
+      - name: series_code
+        column_type: varchar(64)
+        role: dimension
+        description: 机构内的课程系列编码。
+        alias: [课程编码]
+        sync: true
+      - name: series_name
+        column_type: varchar(128)
+        role: dimension
+        description: 课程系列名称。
+        alias: [课程, 课程名称, 课程系列]
+        sync: true
+      - name: delivery_mode
+        column_type: varchar(32)
+        role: dimension
+        description: 授课方式，online_live 为在线直播，online_recorded 为录播，offline_face_to_face 为线下面授。
+        alias: [授课方式, 教学模式]
+        sync: true
+
+  - name: series_category_rel
+    role: dim
+    description: 课程系列与课程分类的多对多关系，每行对应一个系列与分类组合，按分类汇总时需注意同一系列可能属于多类。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 系列分类关系唯一标识。
+        alias: [系列分类关系ID]
+        sync: false
+      - name: series_id
+        column_type: bigint
+        role: foreign_key
+        description: 关联的课程系列。关联 series.id。
+        alias: [课程系列ID]
+        sync: false
+      - name: category_id
+        column_type: bigint
+        role: foreign_key
+        description: 关联的课程分类。关联 dim_course_category.id。
+        alias: [课程分类ID]
         sync: false
 
-      - name: year
+  - name: series_cohort
+    role: dim
+    description: 班次主表，每行对应一个课程系列下的开班批次，通过 campus_id 归属校区，未设置校区时该字段为空。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 班次唯一标识。
+        alias: [班次ID, 班级ID]
+        sync: false
+      - name: institution_id
+        column_type: bigint
+        role: foreign_key
+        description: 班次所属机构。关联 org_institution.id。
+        alias: [机构ID]
+        sync: false
+      - name: series_id
+        column_type: bigint
+        role: foreign_key
+        description: 班次所属课程系列。关联 series.id。
+        alias: [课程系列ID]
+        sync: false
+      - name: campus_id
+        column_type: bigint
+        role: foreign_key
+        description: 班次所属校区，可为空。关联 org_campus.id。
+        alias: [校区ID]
+        sync: false
+      - name: cohort_code
+        column_type: varchar(64)
+        role: dimension
+        description: 机构内的班次编码。
+        alias: [班次编码]
+        sync: true
+      - name: cohort_name
+        column_type: varchar(128)
+        role: dimension
+        description: 班次名称。
+        alias: [班次, 班级, 班型名称]
+        sync: true
+      - name: sale_price
+        column_type: decimal(12,2)
+        role: measure
+        description: 班次标价，用于分析挂牌价格。
+        alias: [班次售价, 标价]
+        sync: false
+      - name: max_student_count
         column_type: int
-        role: dimension
-        description: 年份。
-        alias: [ 年, 年份 ]
-        sync: true
-
-      - name: quarter
-        column_type: varchar(2)
-        role: dimension
-        description: 季度。
-        alias: [ 季度 ]
-        sync: true
-
-      - name: month
+        role: measure
+        description: 班次最大招生人数。
+        alias: [班次容量, 招生上限]
+        sync: false
+      - name: current_student_count
         column_type: int
+        role: measure
+        description: 班次当前在册人数快照。
+        alias: [当前班级人数, 在册人数]
+        sync: false
+      - name: start_date
+        column_type: date
         role: dimension
-        description: 月份。
-        alias: [ 月, 月份 ]
-        sync: true
+        description: 班次开班日期。
+        alias: [开班日期]
+        sync: false
+      - name: end_date
+        column_type: date
+        role: dimension
+        description: 班次计划结束日期。
+        alias: [结班日期, 班次结束日期]
+        sync: false
+      - name: yn
+        column_type: tinyint
+        role: dimension
+        description: 班次有效标记，1 为有效，0 为无效。
+        alias: [班次有效标记]
+        sync: false
 
-      - name: day
+  - name: series_cohort_course
+    role: dim
+    description: 班次课程模块表，每个班次包含若干模块。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 班次课程模块唯一标识。
+        alias: [课程模块ID]
+        sync: false
+      - name: cohort_id
+        column_type: bigint
+        role: foreign_key
+        description: 模块所属班次。关联 series_cohort.id。
+        alias: [班次ID]
+        sync: false
+      - name: module_code
+        column_type: varchar(64)
+        role: dimension
+        description: 班次内的模块编码。
+        alias: [模块编码]
+        sync: true
+      - name: module_name
+        column_type: varchar(128)
+        role: dimension
+        description: 班次课程模块名称。
+        alias: [课程模块, 模块名称]
+        sync: true
+      - name: lesson_count
         column_type: int
-        role: dimension
-        description: 日。
-        alias: [ 日, 天 ]
-        sync: true
+        role: measure
+        description: 模块计划课次数。
+        alias: [计划课次数]
+        sync: false
+      - name: total_hours
+        column_type: decimal(8,2)
+        role: measure
+        description: 模块计划总课时。
+        alias: [计划课时]
+        sync: false
 
-  - name: fact_order
+  - name: series_cohort_session
     role: fact
-    description: 订单事实表，记录订单数量和金额等核心指标。
+    description: 课次主表，每行对应一节排课，通过班次课程模块关联班次与课程系列。
     columns:
-      - name: order_id
-        column_type: varchar(30)
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 课次唯一标识。
+        alias: [课次ID]
+        sync: false
+      - name: series_cohort_course_id
+        column_type: bigint
+        role: foreign_key
+        description: 课次所属的班次课程模块。关联 series_cohort_course.id。
+        alias: [课程模块ID]
+        sync: false
+      - name: session_title
+        column_type: varchar(128)
+        role: dimension
+        description: 课次教学标题。
+        alias: [课次名称, 课节名称]
+        sync: true
+      - name: teaching_status
+        column_type: varchar(32)
+        role: dimension
+        description: 排课状态，scheduled 为待上课，in_progress 为进行中，completed 为已授课，cancelled 为已取消。
+        alias: [课次状态, 授课状态]
+        sync: true
+      - name: teaching_date
+        column_type: date
+        role: dimension
+        description: 课次排定的授课日期。
+        alias: [授课日期, 上课日期]
+        sync: false
+      - name: checkin_required
+        column_type: tinyint
+        role: dimension
+        description: 课次是否要求签到，1 为需要，0 为无需。
+        alias: [是否要求签到]
+        sync: false
+
+  - name: order
+    role: fact
+    description: 订单主表，每行对应一笔课程订单。通过 id 关联订单明细与支付流水，按订单汇总时避免被明细行重复累计。表名 order 在 MySQL 中须使用反引号。
+    columns:
+      - name: id
+        column_type: bigint
         role: primary_key
         description: 订单唯一标识。
-        alias: [ 订单ID ]
+        alias: [订单ID]
         sync: false
-
-      - name: customer_id
-        column_type: varchar(20)
+      - name: institution_id
+        column_type: bigint
         role: foreign_key
-        description: 关联客户维度的外键。
-        alias: [ 客户ID, 用户ID ]
+        description: 订单所属机构，关联 org_institution.id。
+        alias: [机构ID]
         sync: false
-
-      - name: product_id
-        column_type: varchar(20)
+      - name: student_id
+        column_type: bigint
         role: foreign_key
-        description: 关联商品维度的外键。
-        alias: [ 商品ID, 产品ID ]
+        description: 下单学员，关联 student_profile.id。
+        alias: [下单学员ID]
         sync: false
-
-      - name: date_id
-        column_type: int
+      - name: order_source_channel_id
+        column_type: bigint
         role: foreign_key
-        description: 关联时间维度的外键。
-        alias: [ 日期, 下单日期 ]
+        description: 订单来源渠道，关联 dim_channel.id，可为空。
+        alias: [订单渠道ID, 下单渠道ID]
         sync: false
-
-      - name: region_id
-        column_type: varchar(20)
-        role: foreign_key
-        description: 关联地区维度的外键。
-        alias: [ 地区ID, 区域ID ]
-        sync: false
-
-      - name: order_quantity
-        column_type: int
+      - name: order_status
+        column_type: varchar(32)
+        role: dimension
+        description: 订单状态，可为 pending、paid、completed、cancelled、partial_refunded 或 refunded。
+        alias: [订单状态]
+        sync: true
+      - name: total_amount
+        column_type: decimal(12,2)
         role: measure
-        description: 订单中商品的购买数量。
-        alias: [ 销量, 购买数量, 件数 ]
+        description: 订单原始总金额。
+        alias: [订单总金额, 原价金额]
         sync: false
-
-      - name: order_amount
-        column_type: float
+      - name: discount_amount
+        column_type: decimal(12,2)
         role: measure
-        description: 订单金额。
-        alias: [ 销售额, 订单金额, 收入 ]
+        description: 订单优惠金额。
+        alias: [订单优惠额]
+        sync: false
+      - name: payable_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 订单优惠后的应付金额。
+        alias: [订单应付金额]
+        sync: false
+      - name: paid_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 订单记录的已支付金额。收入和到账时间以 payment_record 为口径。
+        alias: [订单已付金额]
+        sync: false
+      - name: refund_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 订单记录的累计退款金额。按退款完成时间统计时使用 refund_request。
+        alias: [订单累计退款额]
+        sync: false
+      - name: paid_at
+        column_type: datetime
+        role: dimension
+        description: 订单记录的支付时间。
+        alias: [订单支付时间]
+        sync: false
+      - name: created_at
+        column_type: datetime
+        role: dimension
+        description: 订单创建时间。
+        alias: [下单时间, 下单日期]
         sync: false
 
-# 需要同步到meta库的指标信息
-# 指标信息 =》保存到metric_info表
-# metric_info的id和column_info的id => 保存到column_metric表中
+  - name: order_item
+    role: fact
+    description: 班次订单明细表，每行对应一笔订单中的一条班次明细，可通过 order_id 关联支付流水；一笔订单可含多条明细。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 订单明细唯一标识。
+        alias: [订单明细ID, 订单行ID]
+        sync: false
+      - name: order_id
+        column_type: bigint
+        role: foreign_key
+        description: 明细所属订单。关联 order.id。
+        alias: [订单ID]
+        sync: false
+      - name: student_id
+        column_type: bigint
+        role: foreign_key
+        description: 明细对应学员。关联 student_profile.id。
+        alias: [学员ID]
+        sync: false
+      - name: cohort_id
+        column_type: bigint
+        role: foreign_key
+        description: 明细购买的班次。关联 series_cohort.id。
+        alias: [班次ID]
+        sync: false
+      - name: order_item_status
+        column_type: varchar(32)
+        role: dimension
+        description: 订单明细状态，pending 为待支付，paid 为已支付，completed 为已完成，cancelled 为已取消，refunded 为已退款。
+        alias: [订单明细状态]
+        sync: true
+      - name: payable_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 该明细优惠后的应付金额，可作为按班次分摊订单实收的权重。
+        alias: [明细应付金额, 班次订单应付]
+        sync: false
+
+  - name: payment_record
+    role: fact
+    description: 支付流水表，每行对应一笔支付记录，可通过 order_id 关联订单明细；汇总前要保持支付记录粒度。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 支付记录唯一标识。
+        alias: [支付记录ID]
+        sync: false
+      - name: order_id
+        column_type: bigint
+        role: foreign_key
+        description: 支付记录所属订单。关联 order.id。
+        alias: [订单ID]
+        sync: false
+      - name: payment_channel
+        column_type: varchar(32)
+        role: dimension
+        description: 支付方式，可为 wechat_pay、alipay、bank_card、offline_transfer、public_account 或 campus_cashier。
+        alias: [支付方式, 支付渠道]
+        sync: true
+      - name: payment_status
+        column_type: varchar(32)
+        role: dimension
+        description: 支付状态，pending 为待支付，paid 为已支付，failed 为失败，closed 为已关闭，partial_refunded 为部分退款，refunded 为已退款。
+        alias: [支付状态]
+        sync: true
+      - name: amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 该笔支付的原始金额，统计收款时需结合支付状态和到账时间。
+        alias: [支付金额, 原始实收金额]
+        sync: false
+      - name: paid_at
+        column_type: datetime
+        role: dimension
+        description: 该笔支付成功的时间。
+        alias: [到账时间, 支付时间, 收款日期]
+        sync: false
+
+  - name: refund_request
+    role: fact
+    description: 退款申请表，每行对应一次退款申请，可通过 order_item_id 归属课程班次。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 退款申请唯一标识。
+        alias: [退款申请ID]
+        sync: false
+      - name: order_item_id
+        column_type: bigint
+        role: foreign_key
+        description: 申请退款的订单明细。关联 order_item.id。
+        alias: [订单明细ID]
+        sync: false
+      - name: payment_id
+        column_type: bigint
+        role: foreign_key
+        description: 退款对应的原支付记录。关联 payment_record.id。
+        alias: [支付记录ID]
+        sync: false
+      - name: student_id
+        column_type: bigint
+        role: foreign_key
+        description: 申请退款的学员。关联 student_profile.id。
+        alias: [学员ID]
+        sync: false
+      - name: refund_type
+        column_type: varchar(32)
+        role: dimension
+        description: 退款原因类别，可为 personal_reason、course_unsatisfied、schedule_conflict 或 duplicate_purchase。
+        alias: [退款类型, 退款原因分类]
+        sync: true
+      - name: refund_status
+        column_type: varchar(32)
+        role: dimension
+        description: 退款状态，pending 为待审批，approved 为已批准，rejected 为已拒绝，refunded 为已退款。
+        alias: [退款状态]
+        sync: true
+      - name: apply_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 申请退款金额。
+        alias: [申请退款金额]
+        sync: false
+      - name: approved_amount
+        column_type: decimal(12,2)
+        role: measure
+        description: 审批确认的退款金额。
+        alias: [批准金额, 核准退款额]
+        sync: false
+      - name: applied_at
+        column_type: datetime
+        role: dimension
+        description: 提交退款申请的时间。
+        alias: [申请退款时间]
+        sync: false
+      - name: refunded_at
+        column_type: datetime
+        role: dimension
+        description: 退款完成时间。
+        alias: [退款完成日期, 退款时间]
+        sync: false
+      - name: yn
+        column_type: tinyint
+        role: dimension
+        description: 退款申请有效标记，1 为有效，0 为无效。
+        alias: [退款申请有效标记]
+        sync: false
+
+  - name: student_cohort_rel
+    role: fact
+    description: 学员班次报名与履约事实表，每行对应一个学员在一个班次的报名关系。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 报名关系唯一标识。
+        alias: [报名ID, 学员班次关系ID]
+        sync: false
+      - name: student_id
+        column_type: bigint
+        role: foreign_key
+        description: 参加班次的学员。关联 student_profile.id。
+        alias: [报名学员ID, 学员ID]
+        sync: false
+      - name: cohort_id
+        column_type: bigint
+        role: foreign_key
+        description: 学员报名的班次。关联 series_cohort.id。
+        alias: [班次ID]
+        sync: false
+      - name: order_item_id
+        column_type: bigint
+        role: foreign_key
+        description: 产生报名关系的订单明细。关联 order_item.id。
+        alias: [订单明细ID]
+        sync: false
+      - name: enroll_status
+        column_type: varchar(32)
+        role: dimension
+        description: 报名履约状态，active 为在读，completed 为已完课，cancelled 为已取消，refunded 为已退款。
+        alias: [报名状态, 履约状态]
+        sync: true
+      - name: enroll_at
+        column_type: datetime
+        role: dimension
+        description: 报名关系建立时间。
+        alias: [报名时间, 报名日期]
+        sync: false
+      - name: completed_at
+        column_type: datetime
+        role: dimension
+        description: 记录中的完课时间。
+        alias: [完课日期, 结课时间]
+        sync: false
+      - name: cancelled_at
+        column_type: datetime
+        role: dimension
+        description: 报名取消时间。
+        alias: [报名取消时间]
+        sync: false
+
+  - name: session_attendance
+    role: fact
+    description: 课次考勤事实表，每行对应一名学员在一节课的考勤记录。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 考勤记录唯一标识。
+        alias: [考勤ID]
+        sync: false
+      - name: session_id
+        column_type: bigint
+        role: foreign_key
+        description: 考勤对应的课次。关联 series_cohort_session.id。
+        alias: [课次ID]
+        sync: false
+      - name: cohort_id
+        column_type: bigint
+        role: foreign_key
+        description: 考勤对应的班次。关联 series_cohort.id。
+        alias: [班次ID]
+        sync: false
+      - name: student_id
+        column_type: bigint
+        role: foreign_key
+        description: 考勤对应的学员。关联 student_profile.id。
+        alias: [学员ID]
+        sync: false
+      - name: attendance_status
+        column_type: varchar(32)
+        role: dimension
+        description: 考勤状态，pending 为待确认，present 为出勤，absent 为缺勤，leave 为请假，late 为迟到。
+        alias: [考勤状态, 出勤状态]
+        sync: true
+
+  - name: consultation_record
+    role: fact
+    description: 咨询事实表，每行对应一次班次咨询，用于分析咨询量与招生渠道。
+    columns:
+      - name: id
+        column_type: bigint
+        role: primary_key
+        description: 咨询记录唯一标识。
+        alias: [咨询ID]
+        sync: false
+      - name: user_id
+        column_type: bigint
+        role: foreign_key
+        description: 发起咨询的账号，可通过 student_profile.user_id 关联学员档案。外键指向 sys_user.id。
+        alias: [咨询账号ID]
+        sync: false
+      - name: cohort_id
+        column_type: bigint
+        role: foreign_key
+        description: 咨询的班次。关联 series_cohort.id。
+        alias: [班次ID]
+        sync: false
+      - name: source_channel_id
+        column_type: bigint
+        role: foreign_key
+        description: 咨询的招生来源渠道。关联 dim_channel.id。
+        alias: [渠道ID]
+        sync: false
+      - name: consult_channel
+        column_type: varchar(32)
+        role: dimension
+        description: 咨询方式，可为 phone、online_chat、wechat 或 offline_visit。
+        alias: [咨询方式]
+        sync: true
+      - name: consulted_at
+        column_type: datetime
+        role: dimension
+        description: 咨询发生时间。
+        alias: [咨询时间, 咨询日期]
+        sync: false
+
+# 指标口径为首期配置，需与业务方核对。
 metrics:
-  - name: GMV
-    description: "全称Gross Merchandise Value，表示所有订单的成交金额总和。计算公式：SUM(order_amount)"
+  - name: 报名人数
+    description: >-
+      按 enroll_at 统计，以 active、completed 为有效报名，使用 COUNT(DISTINCT student_id) 在每个统计分组内去重。
+      通过 cohort_id 关联班次、课程系列和校区，通过 student_id 关联学员身份。
     relevant_columns:
-      - fact_order.order_amount
-    alias: [ 成交总额, 订单总额 ]
-  - name: AOV
-    description: "全称Average Order Value，表示所有订单的成交金额平均值。计算公式：SUM(order_amount)/SUM(order_quantity)"
+      - student_cohort_rel.student_id
+      - student_cohort_rel.cohort_id
+      - student_cohort_rel.enroll_at
+      - student_cohort_rel.enroll_status
+    alias: [报名学员数, 有效报名人数, 报名学生数]
+
+  - name: 报名人次
+    description: 按 enroll_at 统计状态为 active 或 completed 的报名关系数。每条学员班次关系计为一次，同一学员可在不同班次重复计数。
     relevant_columns:
-      - fact_order.order_amount
-      - fact_order.order_quantity
-    alias: [ 平均单价, 平均订单金额 ]
+      - student_cohort_rel.id
+      - student_cohort_rel.cohort_id
+      - student_cohort_rel.enroll_at
+      - student_cohort_rel.enroll_status
+    alias: [有效报名人次, 报名次数]
+
+  - name: 收入金额
+    description: >-
+      按 paid_at 统计 paid、partial_refunded、refunded 支付记录的原始实收金额 SUM(amount)，保留原已收款额。
+      总收入按支付流水汇总。
+      按课程、班次、校区或学员类型分析时，先按订单汇总实收，按各订单明细的 payable_amount 占整单应付总额的比例分摊，再按所需维度汇总。
+      先计算整单权重，再应用维度筛选。
+      分母为零时计入未分摊金额。
+    relevant_columns:
+      - payment_record.amount
+      - payment_record.payment_status
+      - payment_record.paid_at
+      - payment_record.order_id
+      - order_item.order_id
+      - order_item.cohort_id
+      - order_item.payable_amount
+      - order_item.student_id
+    alias: [收入, 实收金额, 收款金额, 退款前收入]
+
+  - name: 退款金额
+    description: >-
+      按 refunded_at 统计 yn = 1 且 refund_status 为 refunded 的申请，汇总 approved_amount。
+      通过 order_item_id 关联订单明细的班次，进而分析课程系列和校区。
+    relevant_columns:
+      - refund_request.yn
+      - refund_request.refund_status
+      - refund_request.refunded_at
+      - refund_request.approved_amount
+      - refund_request.order_item_id
+      - order_item.id
+      - order_item.cohort_id
+    alias: [已退款金额, 实际退款额, 退费金额]
+
+  - name: 退款率
+    description: >-
+      以各订单全量成功支付记录的最早 paid_at 确定订单所属统计期，成功状态包括 paid、partial_refunded、refunded。
+      分母为对应订单中状态为 paid、completed 或 refunded 的明细数，分子为其中截至查询时至少有一条 yn = 1 且状态为 refunded 的明细数。
+      每条明细去重，部分退款也计入。
+      分母为零时返回 NULL。
+    relevant_columns:
+      - payment_record.order_id
+      - payment_record.paid_at
+      - payment_record.payment_status
+      - order_item.id
+      - order_item.order_id
+      - order_item.order_item_status
+      - order_item.cohort_id
+      - refund_request.order_item_id
+      - refund_request.yn
+      - refund_request.refund_status
+      - refund_request.refunded_at
+    alias: [明细退款率, 退费率]
+
+  - name: 完课率
+    description: >-
+      以 enroll_at 确定报名批次，分母为状态 active 或 completed 的学员班次关系数，分子为其中状态 completed 的关系数。
+      完课率按当前履约状态计算，按报名期分组时反映各期报名批次的完课情况，分母为零时返回 NULL。
+    relevant_columns:
+      - student_cohort_rel.id
+      - student_cohort_rel.cohort_id
+      - student_cohort_rel.enroll_at
+      - student_cohort_rel.enroll_status
+    alias: [课程完课率, 结课率]
+
+  - name: 完课人次
+    description: 按 completed_at 统计状态 completed 的学员班次关系数，用于分析实际发生的完课事件。
+    relevant_columns:
+      - student_cohort_rel.id
+      - student_cohort_rel.cohort_id
+      - student_cohort_rel.completed_at
+      - student_cohort_rel.enroll_status
+    alias: [结课人次, 完课次数]
+
+  - name: 出勤率
+    description: >-
+      按课次的 teaching_date 统计已授课课次的考勤记录。
+      分母为已确认考勤的 present、late、absent、leave 记录数，分子为 present 或 late 的记录数，分母为零时返回 NULL。
+    relevant_columns:
+      - session_attendance.session_id
+      - session_attendance.cohort_id
+      - session_attendance.attendance_status
+      - series_cohort_session.id
+      - series_cohort_session.teaching_date
+      - series_cohort_session.teaching_status
+    alias: [到课率, 课程出勤率]
+
+  - name: 开班数
+    description: 按 start_date 统计 yn = 1 的班次数，可按课程系列与校区分组。
+    relevant_columns:
+      - series_cohort.id
+      - series_cohort.start_date
+      - series_cohort.yn
+      - series_cohort.series_id
+      - series_cohort.campus_id
+    alias: [开班数量, 有效班次数]
+
+  - name: 已授课课次数
+    description: 按 teaching_date 统计 teaching_status 为 completed 的课次数，通过课程模块关联班次。
+    relevant_columns:
+      - series_cohort_session.id
+      - series_cohort_session.series_cohort_course_id
+      - series_cohort_session.teaching_date
+      - series_cohort_session.teaching_status
+      - series_cohort_course.id
+      - series_cohort_course.cohort_id
+    alias: [已完成课次数, 已上课节数]
+
+  - name: 咨询人次
+    description: 按 consulted_at 统计咨询记录数，同一学员的多次咨询分别计数。可按班次、课程系列、校区或招生来源渠道分组。
+    relevant_columns:
+      - consultation_record.id
+      - consultation_record.cohort_id
+      - consultation_record.source_channel_id
+      - consultation_record.consulted_at
+    alias: [咨询次数, 咨询量]

@@ -1,14 +1,20 @@
-import uuid
+import asyncio
+import math
+from datetime import timedelta
+from decimal import Decimal
+from uuid import NAMESPACE_URL, uuid4, uuid5
 
-from aiohttp import payload
+from fastapi.encoders import jsonable_encoder
 from langchain_huggingface import HuggingFaceEndpointEmbeddings
+from qdrant_client.models import PointStruct
 
 from app.conf.app_config import app_config
-from app.conf.meta_config import meta_config, TableConfig, MetricConfig
+from app.conf.meta_config import meta_config
 from app.core.log import logger
 from app.models.es.value_info_es import ValueInfoES
 from app.models.mysql.column_info_mysql import ColumnInfoMySQL
 from app.models.mysql.column_metric_mysql import ColumnMetricMySQL
+from app.models.mysql.knowledge_build_mysql import KnowledgeBuildMySQL
 from app.models.mysql.metric_info_mysql import MetricInfoMySQL
 from app.models.mysql.table_info_mysql import TableInfoMySQL
 from app.models.qdrant.column_info_qdrant import ColumnInfoQdrant
@@ -28,7 +34,7 @@ class MetaKnowledgeService:
         value_es_repo: ValueESRepository,
         column_qdrant_repo: ColumnQdrantRepository,
         metric_qdrant_repo: MetricQdrantRepository,
-        embedding_client: HuggingFaceEndpointEmbeddings
+        embedding_client: HuggingFaceEndpointEmbeddings,
     ):
         self.dw_mysql_repo = dw_mysql_repo
         self.meta_mysql_repo = meta_mysql_repo
@@ -37,220 +43,159 @@ class MetaKnowledgeService:
         self.metric_qdrant_repo = metric_qdrant_repo
         self.embedding_client = embedding_client
 
-
-    """
-    1. 处理表和字段信息
-    1.1. 将表和字段信息保存到meta库
-    1.2. 将字段信息保存到qdrant库，建立向量索引
-    1.3. 将字段值信息保存到es库，建立全文索引
-    2. 处理指标信息
-    2.1. 将指标信息保存meta库
-    2.2. 将指标信息保存到qdrant， 建立向量索引
-    """
-    # 构建知识库的业务方法
-    async def build(self):
-        #  1. 处理表和字段信息
-        #     1.1. 将表和字段信息保存到meta库 (table_info和column_info表)
-        column_infos: list[ColumnInfoMySQL] = await self._save_table_infos_to_meta(meta_config.tables)
-        logger.info("将表和字段信息保存到meta库完成")
-        #     1.2. 将字段信息保存到qdrant库，建立向量索引
-        await self.save_column_infos_to_qdrant(column_infos)
-        logger.info("将字段信息保存到qdrant库，建立向量索引完成")
-        #     1.3. 将字段值信息保存到es库，建立全文索引
-        await self._save_value_infos_to_es(column_infos, meta_config.tables)
-        logger.info("将字段值信息保存到es库，建立全文索引完成")
-        #  2. 处理指标信息
-        #     2.1. 将指标信息保存meta库 (metric_info和column_metric表)
-        metric_infos: list[MetricInfoMySQL] = self._save_metric_infos_to_meta(meta_config.metrics)
-        logger.info("将指标信息保存meta库完成")
-        #     2.2. 将指标信息保存到qdrant， 建立向量索引
-        await self._save_metric_infos_to_qdrant(metric_infos)
-        logger.info("将指标信息保存到qdrant， 建立向量索引完成")
-
-    # 1.1. 将表和字段信息保存到meta库 (table_info和column_info表)
-    async def _save_table_infos_to_meta(self, tables: list[TableConfig])->list[ColumnInfoMySQL]:
-        # 遍历tables收集表信息列表和字段信息列表
-        table_infos: list[TableInfoMySQL] = []
-        column_infos: list[ColumnInfoMySQL] = []
-        for table in tables:
-            table_infos.append(TableInfoMySQL(
-                id=table.name,
-                name=table.name,
-                role=table.role,
-                description=table.description
-            ))
-            for column in table.columns:
-                # 查询当前字段的前10个值  dw
-                examples: list = await self.dw_mysql_repo.get_column_values(table.name, column.name)
-
-                column_infos.append(ColumnInfoMySQL(
-                    id=f"{table.name}.{column.name}",
-                    name=column.name,
-                    type=column.column_type,
-                    role=column.role,
-                    examples=examples, # 需要查询数据库
-                    description=column.description,
-                    alias=column.alias,
-                    table_id=table.name
-                ))
-
-
-        # 保存到meta库
-        self.meta_mysql_repo.add_table_infos(table_infos)
-        self.meta_mysql_repo.add_column_infos(column_infos)
-
-        return column_infos
-
-    async def save_column_infos_to_qdrant(self, column_infos: list[ColumnInfoMySQL]):
-        # 遍历column_infos收集ids/payloads/texts (name|description|alia)
-        temp_list:list[dict] = []  # [{id, payload, text}, {id, payload, text}]
-        for column_info in column_infos:
-            payload = ColumnInfoQdrant(
-                id=column_info.id,
-                name=column_info.name,
-                type=column_info.type,
-                role=column_info.role,
-                examples=column_info.examples,
-                description=column_info.description,
-                alias=column_info.alias,
-                table_id=column_info.table_id
-            )
-            # name
-            temp_list.append({
-                "id": uuid.uuid4(),
-                "text": column_info.name,
-                "payload": payload
-            })
-
-            # description
-            temp_list.append({
-                "id": uuid.uuid4(),
-                "text": column_info.description,
-                "payload": payload
-            })
-
-            # alias
-            for alia in column_info.alias:
-                temp_list.append({
-                    "id": uuid.uuid4(),
-                    "text": alia,
-                    "payload": payload
-                })
-        ids:list[str] = [item["id"]  for item in temp_list]
-        payloads:list[ColumnInfoQdrant] = [item["payload"]  for item in temp_list]
-        texts:list[str] = [item["text"]  for item in temp_list]
-
-        # 对texts进行批量向量化
-        batch_size = 16
-        vectors: list[list[float]] = []
-        for i in range(0, len(texts), batch_size):
-            batch_texts = texts[i:i+batch_size]
-            batch_vectors:list[list[float]] = await self.embedding_client.aembed_documents(batch_texts)
-            vectors.extend(batch_vectors)
-
-        # 保存到qdrant
-        await self.column_qdrant_repo.insert_column_info_vectors(ids, payloads, vectors)
-
-    # 将字段值信息保存到es库，建立全文索引
-    async def _save_value_infos_to_es(self, column_infos: list[ColumnInfoMySQL], tables:list[TableConfig]):
-        # 收集所有字段是否需要进行ES索引的标识   dict[column_id, sync]
-        column_syncs_dict: dict[str, bool] = {}
-        for table in tables:
-            for column in table.columns:
-                column_syncs_dict[f"{table.name}.{column.name}"] = column.sync
-
-        # 遍历column_infos收集字段值信息列表
-        value_infos: list[ValueInfoES] = []
-        for column_info in column_infos:
-            if column_syncs_dict[column_info.id]:
-                values = await self.dw_mysql_repo.get_column_values(column_info.table_id, column_info.name,0)
-                for value in values:
-                    value_infos.append(ValueInfoES(
-                        id=f"{column_info.id}.{value}",
-                        value=value,
-                        type=column_info.type,
-                        column_id=column_info.id,
-                        column_name=column_info.name,
-                        table_id=column_info.table_id,
-                        table_name=column_info.table_id
-                    ))
-
-        # 保存到ES库
-        await self.value_es_repo.insert_value_infos(value_infos)
-
-
-    # 2.1. 将指标信息保存meta库 (metric_info和column_metric表)
-    def _save_metric_infos_to_meta(self, metrics: list[MetricConfig])->list[MetricInfoMySQL]:
-        # 遍历metrics来收集指标信息列表和字段指标列表
-        metric_infos: list[MetricInfoMySQL] = []
-        column_metrics:list[ColumnMetricMySQL] = []
-        for metric in metrics:
-            metric_infos.append(MetricInfoMySQL(
+    async def build(self) -> KnowledgeBuildMySQL:
+        await self._validate_source_schema()
+        tables, columns, values = await self._read_warehouse()
+        metrics = [
+            MetricInfoMySQL(
                 id=metric.name,
                 name=metric.name,
                 description=metric.description,
                 relevant_columns=metric.relevant_columns,
-                alias=metric.alias
-            ))
-            for column_id in metric.relevant_columns:
-                column_metrics.append(ColumnMetricMySQL(
-                    column_id=column_id,
-                    metric_id=metric.name
-                ))
-
-        # 保存到meta库中
-        self.meta_mysql_repo.add_metric_infos(metric_infos)
-        self.meta_mysql_repo.add_tcolumn_metrics(column_metrics)
-
-        return metric_infos
-
-
-
-
-    async def _save_metric_infos_to_qdrant(self, metric_infos: list[MetricInfoMySQL]):
-        # 遍历metric_infos收集ids/payloads/texts (name|description|alia)
-        temp_list: list[dict] = []  # [{id, payload, text}, {id, payload, text}]
-        for metric_info in metric_infos:
-            payload = MetricInfoQdrant(
-                id=metric_info.id,
-                name=metric_info.name,
-                description=metric_info.description,
-                alias=metric_info.alias,
-                relevant_columns=metric_info.relevant_columns
+                alias=metric.alias,
             )
-            # name
-            temp_list.append({
-                "id": uuid.uuid4(),
-                "text": metric_info.name,
-                "payload": payload
-            })
+            for metric in meta_config.metrics
+        ]
+        column_metrics = [
+            ColumnMetricMySQL(column_id=column_id, metric_id=metric.id)
+            for metric in metrics
+            for column_id in metric.relevant_columns
+        ]
 
-            # description
-            temp_list.append({
-                "id": uuid.uuid4(),
-                "text": metric_info.description,
-                "payload": payload
-            })
+        column_payloads = [
+            ColumnInfoQdrant(
+                id=column.id, name=column.name, type=column.type, role=column.role,
+                examples=column.examples, description=column.description,
+                alias=column.alias, table_id=column.table_id,
+            )
+            for column in columns
+        ]
+        metric_payloads = [
+            MetricInfoQdrant(
+                id=metric.id, name=metric.name, description=metric.description,
+                alias=metric.alias, relevant_columns=metric.relevant_columns,
+            )
+            for metric in metrics
+        ]
+        texts = list(dict.fromkeys(
+            text
+            for payload in [*column_payloads, *metric_payloads]
+            for text in (payload["name"], payload["description"], *payload["alias"])
+            if text
+        ))
+        vectors = await self._embed(texts)
+        column_points = self._points(column_payloads, vectors)
+        metric_points = self._points(metric_payloads, vectors)
 
-            # alias
-            for alia in metric_info.alias:
-                temp_list.append({
-                    "id": uuid.uuid4(),
-                    "text": alia,
-                    "payload": payload
-                })
+        revision = uuid4().hex
+        build = KnowledgeBuildMySQL(
+            id=1,
+            es_index=f"{app_config.es.index_name}-{revision}",
+            column_collection=f"{app_config.qdrant.column_collection}-{revision}",
+            metric_collection=f"{app_config.qdrant.metric_collection}-{revision}",
+        )
 
-        ids: list[str] = [item["id"] for item in temp_list]
-        payloads: list[MetricInfoQdrant] = [item["payload"] for item in temp_list]
-        texts: list[str] = [item["text"] for item in temp_list]
+        # 索引以新版本名称写入。已有查询继续读取 MySQL 中发布的版本。
+        try:
+            await self.value_es_repo.build_index(build.es_index, values)
+            await self.column_qdrant_repo.build_collection(build.column_collection, column_points)
+            await self.metric_qdrant_repo.build_collection(build.metric_collection, metric_points)
+            await self.meta_mysql_repo.replace_knowledge(tables, columns, metrics, column_metrics, build)
+        except Exception:
+            cleanup_results = await asyncio.gather(
+                self.value_es_repo.discard_index(build.es_index),
+                self.column_qdrant_repo.discard_collection(build.column_collection),
+                self.metric_qdrant_repo.discard_collection(build.metric_collection),
+                return_exceptions=True,
+            )
+            for error in cleanup_results:
+                if isinstance(error, Exception):
+                    logger.warning("清理未发布版本 {} 失败：{}", revision, error)
+            raise
 
-        # 对texts进行批量向量化
+        logger.info(
+            "已校验待发布版本 {}：{} 张表，{} 个字段，{} 个指标，{} 个指标字段关联，"
+            "{} 条 Elasticsearch 记录，{} 个字段向量，{} 个指标向量",
+            revision, len(tables), len(columns), len(metrics), len(column_metrics),
+            len(values), len(column_points), len(metric_points),
+        )
+        return build
+
+    async def _validate_source_schema(self) -> None:
+        actual_types = await self.dw_mysql_repo.get_column_types()
+        differences = []
+        for table in meta_config.tables:
+            for column in table.columns:
+                actual = actual_types.get((table.name, column.name))
+                expected = column.column_type.lower().replace(" ", "")
+                if actual is None or actual.lower().replace(" ", "") != expected:
+                    differences.append(f"{table.name}.{column.name} 期望 {expected}，实际 {actual or '缺失'}")
+        if differences:
+            raise ValueError("数仓结构和元数据配置不一致：\n" + "\n".join(differences))
+
+    async def _read_warehouse(
+        self,
+    ) -> tuple[list[TableInfoMySQL], list[ColumnInfoMySQL], list[ValueInfoES]]:
+        tables = []
+        columns = []
+        values = []
+        for table in meta_config.tables:
+            tables.append(TableInfoMySQL(
+                id=table.name, name=table.name, role=table.role, description=table.description,
+            ))
+            for column in table.columns:
+                column_id = f"{table.name}.{column.name}"
+                samples = await self.dw_mysql_repo.get_column_values(
+                    table.name, column.name, limit=0 if column.sync else 10,
+                )
+                samples = jsonable_encoder(samples, custom_encoder={Decimal: str, timedelta: str})
+                columns.append(ColumnInfoMySQL(
+                    id=column_id, name=column.name, type=column.column_type, role=column.role,
+                    examples=samples[:10], description=column.description, alias=column.alias,
+                    table_id=table.name,
+                ))
+                if column.sync:
+                    for value in dict.fromkeys(str(sample) for sample in samples):
+                        if value.strip():
+                            values.append(ValueInfoES(
+                                id=f"{column_id}.{value}", value=value, type=column.column_type,
+                                column_id=column_id, column_name=column.name,
+                                table_id=table.name, table_name=table.name,
+                            ))
+        return tables, columns, values
+
+    async def _embed(self, texts: list[str]) -> dict[str, list[float]]:
+        vectors = {}
         batch_size = 16
-        vectors: list[list[float]] = []
-        for i in range(0, len(texts), batch_size):
-            batch_texts = texts[i:i + batch_size]
-            batch_vectors: list[list[float]] = await self.embedding_client.aembed_documents(batch_texts)
-            vectors.extend(batch_vectors)
+        size = app_config.qdrant.embedding_size
+        for offset in range(0, len(texts), batch_size):
+            batch = texts[offset:offset + batch_size]
+            try:
+                embedded = await asyncio.wait_for(
+                    self.embedding_client.aembed_documents(batch), timeout=60,
+                )
+            except Exception as error:
+                address = f"{app_config.embedding.host}:{app_config.embedding.port}"
+                raise RuntimeError(f"向量化服务 {address} 处理失败") from error
+            if len(embedded) != len(batch) or any(
+                len(vector) != size or not all(math.isfinite(value) for value in vector)
+                for vector in embedded
+            ):
+                raise ValueError(f"向量化返回无效，预期 {len(batch)} 个 {size} 维的有限数值向量")
+            vectors.update(zip(batch, embedded))
+        return vectors
 
-        # 保存到qdrant
-        await self.metric_qdrant_repo.insert_metric_info_vectors(ids, payloads, vectors)
+    @staticmethod
+    def _points(
+        payloads: list[ColumnInfoQdrant] | list[MetricInfoQdrant], vectors: dict[str, list[float]],
+    ) -> list[PointStruct]:
+        return [
+            PointStruct(
+                id=str(uuid5(NAMESPACE_URL, f"{payload['id']}\0{text}")),
+                payload=payload,
+                vector=vectors[text],
+            )
+            for payload in payloads
+            for text in dict.fromkeys((payload["name"], payload["description"], *payload["alias"]))
+            if text
+        ]

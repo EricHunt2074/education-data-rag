@@ -17,3 +17,13 @@ class DataAgentContext(TypedDict):
     value_es_repo: ValueESRepository  # 字段值全文索引库
     meta_mysql_repo: MetaMysqlRepository  # 元数据库
     dw_mysql_repo: DWMysqlRepository  # 数据仓库
+
+
+async def bind_knowledge_build(context: DataAgentContext) -> None:
+    # 元数据库会话以 REPEATABLE READ 保持本次查询看到的版本与元数据一致。
+    build = await context["meta_mysql_repo"].get_current_build()
+    if build is None:
+        raise RuntimeError("元知识库尚未发布，请先运行构建脚本。")
+    context["value_es_repo"].index_name = build.es_index
+    context["column_qdrant_repo"].collection_name = build.column_collection
+    context["metric_qdrant_repo"].collection_name = build.metric_collection

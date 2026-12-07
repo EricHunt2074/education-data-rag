@@ -14,37 +14,41 @@ logging:
 db_meta:
   host: localhost
   port: 3306
-  user: atguigu
-  password: Atguigu.123
-  database: meta2
+  user: root
+  password: 123321
+  database: edu_meta
 
 # 数据库dw的配置
 db_dw:
   host: localhost
   port: 3306
-  user: atguigu
-  password: Atguigu.123
-  database: dw2
+  user: root
+  password: 123321
+  database: edu
 
 # qdrant的配置
 qdrant:
   host: localhost
   port: 6333
   embedding_size: 1024
+  column_collection: edu-data-rag-columns
+  metric_collection: edu-data-rag-metrics
 
 # embedding的配置
 embedding:
-  host: localhost
-  port: 8081
+  host: 127.0.0.1
+  port: 18081
   model: BAAI/bge-large-zh-v1.5
 
 # es的配置
 es:
   host: localhost
   port: 9200
-  index_name: data_agent
+  index_name: edu-data-rag
+  analyzer: cjk
 
 # llm的配置
 llm:
-  model_name: deepseek-chat
-  api_key: sk-65194d2c0b8f4d819d6b11207e63cd24
+  model_name: deepseek-ai/DeepSeek-V3
+  api_key: sk-uzgpdlgxwtasxzvpxljezsgndkimlkvsjvrprbglkvkotydq  # 替换为硅基流动的API Key
+  base_url: https://api.siliconflow.cn/v1

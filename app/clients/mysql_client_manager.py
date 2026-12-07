@@ -2,6 +2,7 @@ import asyncio
 from typing import Optional
 
 from sqlalchemy import text, Select
+from sqlalchemy.engine import URL
 from sqlalchemy.ext.asyncio import create_async_engine, AsyncEngine, AsyncSession, async_sessionmaker
 
 from app.conf.app_config import DBConfig, app_config
@@ -11,17 +12,27 @@ from app.models.mysql.table_info_mysql import TableInfoMySQL
 用来操作mysql数据库数据的客户端管理器模块
 """
 class MysqlClientManager:
-    def __init__(self, config: DBConfig):
+    def __init__(self, config: DBConfig, *, isolation_level: str | None = None):
         self.config = config
+        self.isolation_level = isolation_level
         self.client:Optional[AsyncEngine] = None  # AsyncEngine|None
         self.session_factory:Optional[async_sessionmaker] = None
 
-    def _get_url(self):
-        return f"mysql+asyncmy://{self.config.user}:{self.config.password}@{self.config.host}:{self.config.port}/{self.config.database}?charset=utf8mb4"
+    def database_url(self, *, include_database: bool = True) -> URL:
+        return URL.create(
+            "mysql+asyncmy",
+            username=self.config.user,
+            password=self.config.password,
+            host=self.config.host,
+            port=self.config.port,
+            database=self.config.database if include_database else None,
+            query={"charset": "utf8mb4"},
+        )
 
     def init_client(self):
         self.client = engine = create_async_engine(
-            self._get_url(),
+            self.database_url(),
+            isolation_level=self.isolation_level,
             pool_size=10, # 连接池大小,初始创建的常驻连接数
             max_overflow=5, # 最大临时连接数
             # 获取连接时,首先返回常驻连接,如果用满了,创建临时连接返回,如果用满了,等待指定的时间
@@ -41,7 +52,7 @@ class MysqlClientManager:
 dw_mysql_client_manager = MysqlClientManager(app_config.db_dw)
 
 # 创建用于操作meta库的客户端管理器对象
-meta_mysql_client_manager = MysqlClientManager(app_config.db_meta)
+meta_mysql_client_manager = MysqlClientManager(app_config.db_meta, isolation_level="REPEATABLE READ")
 
 if __name__ == '__main__':
 

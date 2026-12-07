@@ -6,6 +6,7 @@
 import asyncio
 import sys
 import uuid
+from pathlib import Path
 
 from loguru import logger
 
@@ -40,15 +41,25 @@ if app_config.logging.console.enable:
         format=log_format
     )
 
-# 添加日志文件输出的配置
-if app_config.logging.file.enable:
-    logger.add(
-        "logs/app.log",  # 日志文件的路径
-        level=app_config.logging.file.level,  # 输出的级别
-        format=log_format,
-        rotation=app_config.logging.file.rotation, # 日志文件的最大大小
-        retention=app_config.logging.file.retention, # 日志文件的有效期
-    )
+_file_sink_id: int | None = None
+
+
+def configure_log_file(filename: str) -> None:
+    global _file_sink_id
+    if _file_sink_id is not None:
+        logger.remove(_file_sink_id)
+        _file_sink_id = None
+    if app_config.logging.file.enable:
+        _file_sink_id = logger.add(
+            Path(app_config.logging.file.path) / filename,
+            level=app_config.logging.file.level,
+            format=log_format,
+            rotation=app_config.logging.file.rotation,
+            retention=app_config.logging.file.retention,
+        )
+
+
+configure_log_file("app.log")
 
 if __name__ == '__main__':
     # def test():

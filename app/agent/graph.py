@@ -3,7 +3,7 @@ import asyncio
 from langgraph.constants import START, END
 from langgraph.graph import StateGraph
 
-from app.agent.context import DataAgentContext
+from app.agent.context import DataAgentContext, bind_knowledge_build
 from app.agent.state import DataAgentState
 from app.agent.nodes.add_extra_context import add_extra_context
 from app.agent.nodes.correct_sql import correct_sql
@@ -98,13 +98,8 @@ if __name__ == '__main__':
                 dw_mysql_client_manager.session_factory() as dw_session,
                 meta_mysql_client_manager.session_factory() as meta_session
             ):
-                """
-                        - 华北地区销售总额
-                        - 2025年各地区平均销售额
-                        - 各个地区iPhone去年卖了多少钱
-                        """
                 # 创建初始状态对象
-                state = DataAgentState(query="华北地区销售总额？", fail_count=0)
+                state = DataAgentState(query="本月各校区的报名人数是多少？", fail_count=0)
                 # 创建上下文对象
                 context = DataAgentContext(
                     dw_mysql_repo=DWMysqlRepository(dw_session),
@@ -114,6 +109,7 @@ if __name__ == '__main__':
                     metric_qdrant_repo=MetricQdrantRepository(qdrant_client_manager.client),
                     embedding_client=embedding_client_manager.client
                 )
+                await bind_knowledge_build(context)
 
                 async for chunk in compiled_graph.astream(
                         input=state,  # 指定初始状态 =》 传递给第一个节点

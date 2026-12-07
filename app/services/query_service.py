@@ -2,7 +2,7 @@ import json
 
 from langchain_huggingface import HuggingFaceEndpointEmbeddings
 
-from app.agent.context import DataAgentContext
+from app.agent.context import DataAgentContext, bind_knowledge_build
 from app.agent.graph import compiled_graph
 from app.agent.state import DataAgentState
 from app.core.log import logger
@@ -33,12 +33,6 @@ class QueryService:
     # 搜索的业务方法
     async def search(self, query: str):
         try:
-
-            """
-                - 华北地区销售总额
-                - 2025年各地区平均销售额
-                - 各个地区iPhone去年卖了多少钱
-            """
             # 创建初始状态对象
             state = DataAgentState(query=query, fail_count=0)
             # 创建上下文对象
@@ -50,6 +44,7 @@ class QueryService:
                 metric_qdrant_repo=self.metric_qdrant_repo,
                 embedding_client=self.embedding_client
             )
+            await bind_knowledge_build(context)
 
             async for chunk in compiled_graph.astream(
                     input=state,  # 指定初始状态 =》 传递给第一个节点

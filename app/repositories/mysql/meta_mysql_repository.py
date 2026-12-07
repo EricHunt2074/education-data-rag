@@ -1,8 +1,9 @@
-from sqlalchemy import Select
+from sqlalchemy import Select, delete
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.models.mysql.column_info_mysql import ColumnInfoMySQL
 from app.models.mysql.column_metric_mysql import ColumnMetricMySQL
+from app.models.mysql.knowledge_build_mysql import KnowledgeBuildMySQL
 from app.models.mysql.metric_info_mysql import MetricInfoMySQL
 from app.models.mysql.table_info_mysql import TableInfoMySQL
 
@@ -13,21 +14,23 @@ class MetaMysqlRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    # 向table_info表中插入多条数据
-    def add_table_infos(self, table_infos: list[TableInfoMySQL]):
-        self.session.add_all(table_infos)  # insert
+    async def replace_knowledge(
+        self,
+        tables: list[TableInfoMySQL],
+        columns: list[ColumnInfoMySQL],
+        metrics: list[MetricInfoMySQL],
+        column_metrics: list[ColumnMetricMySQL],
+        build: KnowledgeBuildMySQL,
+    ) -> None:
+        # MySQL 事务同时替换元数据及其外部索引地址。
+        for model in (ColumnMetricMySQL, ColumnInfoMySQL, MetricInfoMySQL, TableInfoMySQL):
+            await self.session.execute(delete(model))
+        self.session.add_all([*tables, *columns, *metrics, *column_metrics])
+        await self.session.merge(build)
+        await self.session.flush()
 
-    # 向column_info表中插入多条数据
-    def add_column_infos(self, column_infos: list[ColumnInfoMySQL]):
-        self.session.add_all(column_infos)  # insert
-
-    # 向metric_info表中插入多条数据
-    def add_metric_infos(self, metric_infos: list[MetricInfoMySQL]):
-        self.session.add_all(metric_infos)  # insert
-
-    # 向column_metric表中插入多条数据
-    def add_tcolumn_metrics(self, column_metrics: list[ColumnMetricMySQL]):
-        self.session.add_all(column_metrics)  # insert
+    async def get_current_build(self) -> KnowledgeBuildMySQL | None:
+        return await self.session.get(KnowledgeBuildMySQL, 1)
 
     # 获取指定id的字段信息
     async def get_column_info_by_id(self, column_id:str)->ColumnInfoMySQL:

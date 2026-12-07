@@ -8,17 +8,20 @@ class DWMysqlRepository:
     def __init__(self, session: AsyncSession):
         self.session = session
 
-    # 查询指定表中指定字段的指定数量的值列表
-    async def get_column_values(self, table_name, column_name, limit: int=10)->list:
-        sql = ""
-        if limit==0:
-            sql = f"select distinct {column_name} from {table_name}"
-        else:
-            sql = f"select distinct {column_name} from {table_name} limit {limit}"
+    async def get_column_types(self) -> dict[tuple[str, str], str]:
+        result = await self.session.execute(text(
+            "SELECT TABLE_NAME, COLUMN_NAME, COLUMN_TYPE FROM INFORMATION_SCHEMA.COLUMNS "
+            "WHERE TABLE_SCHEMA = DATABASE()"
+        ))
+        return {(table, column): column_type for table, column, column_type in result}
 
-        result = await self.session.execute(text(sql))
-
-        # return result.all()  # list[row, row]  => list[val, val]
+    async def get_column_values(self, table_name: str, column_name: str, limit: int = 10) -> list:
+        quote = self.session.get_bind().dialect.identifier_preparer.quote_identifier
+        table, column = quote(table_name), quote(column_name)
+        sql = f"SELECT DISTINCT {column} FROM {table} WHERE {column} IS NOT NULL"
+        if limit:
+            sql += f" ORDER BY {column} LIMIT :limit"
+        result = await self.session.execute(text(sql), {"limit": limit} if limit else {})
         return result.scalars().all()
 
     # 查询数据库信息（名称和版本）
